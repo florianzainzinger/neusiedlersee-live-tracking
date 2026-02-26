@@ -1,20 +1,18 @@
 import React, { useState, useEffect } from 'react';
+import { challengeConfig } from '../lib/challengeConfig';
 
-// Target date: May 2nd, 2026, at 06:00 (Europe/Vienna Time -> +02:00)
-const TARGET_DATE = new Date("2026-05-02T06:00:00+02:00").getTime();
+const TARGET_DATE = new Date(challengeConfig.challengeStartISO).getTime();
 
 export default function Countdown() {
     const [now, setNow] = useState<number | null>(null);
 
     useEffect(() => {
         setNow(Date.now());
-        const interval = setInterval(() => {
-            setNow(Date.now());
-        }, 1000);
+        const interval = setInterval(() => setNow(Date.now()), 1000);
         return () => clearInterval(interval);
     }, []);
 
-    if (now === null) return null; // Avoid hydration mismatch on first render
+    if (now === null) return null;
 
     const diff = TARGET_DATE - now;
 
@@ -23,11 +21,11 @@ export default function Countdown() {
             <div style={{
                 margin: '2rem auto',
                 padding: '1rem 2rem',
-                background: 'linear-gradient(135deg, rgba(16,185,129,0.1) 0%, rgba(13,148,136,0.1) 100%)',
-                border: '1px solid rgba(16,185,129,0.3)',
+                background: 'rgba(5, 150, 105, 0.15)',
+                border: '1px solid rgba(5, 150, 105, 0.25)',
                 borderRadius: '1rem',
                 display: 'inline-block',
-                boxShadow: '0 0 20px rgba(16,185,129,0.2)'
+                backdropFilter: 'blur(12px)'
             }}>
                 <span style={{ fontSize: '1.25rem', fontWeight: 600, color: '#10b981', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
                     Die Challenge läuft jetzt!
@@ -46,24 +44,32 @@ export default function Countdown() {
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.05)',
+            background: 'var(--card-bg)',
+            border: '1px solid var(--card-border)',
             borderRadius: '0.75rem',
             padding: '1rem',
-            minWidth: '60px',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+            minWidth: '64px',
+            backdropFilter: 'blur(16px)',
+            boxShadow: 'var(--card-shadow)',
         }}>
             <span style={{
-                fontSize: '2rem',
+                fontSize: '2.25rem',
                 fontWeight: 800,
-                color: '#f8fafc',
-                textShadow: '0 0 10px rgba(255,255,255,0.3)',
+                color: 'var(--card-text)',
                 fontVariantNumeric: 'tabular-nums',
                 lineHeight: 1
             }}>
                 {value.toString().padStart(2, '0')}
             </span>
-            <span style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: '0.35rem', fontWeight: 600, lineHeight: 1 }}>
+            <span style={{
+                fontSize: '0.65rem',
+                color: 'var(--card-text-muted)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.15em',
+                marginTop: '0.4rem',
+                fontWeight: 600,
+                lineHeight: 1
+            }}>
                 {label}
             </span>
         </div>
@@ -75,17 +81,24 @@ export default function Countdown() {
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: '1.25rem'
+            gap: '1rem'
         }}>
-            <div style={{ fontSize: '0.875rem', color: '#cbd5e1', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600 }}>
+            <div style={{
+                fontSize: '0.7rem',
+                color: 'var(--hero-subtitle)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.2em',
+                fontWeight: 600,
+                textShadow: '0 1px 8px rgba(0,0,0,0.2)'
+            }}>
                 Start in
             </div>
 
-            <div className="countdown-glow-container" style={{
+            <div style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '12px',
+                gap: '10px',
                 flexWrap: 'nowrap',
                 whiteSpace: 'nowrap',
                 padding: '0.5rem',
@@ -96,19 +109,6 @@ export default function Countdown() {
                 <TimeBlock value={minutes} label="Min" />
                 <TimeBlock value={seconds} label="Sek" />
             </div>
-
-            {/* Inlines styles for the pulsing background glow */}
-            <style dangerouslySetInnerHTML={{
-                __html: `
-                .countdown-glow-container {
-                    animation: pulseVioletGlow 3s infinite alternate ease-in-out;
-                }
-                @keyframes pulseVioletGlow {
-                    0% { box-shadow: 0 0 15px rgba(139, 92, 246, 0.1); background: rgba(139, 92, 246, 0.02); border: 1px solid rgba(139, 92, 246, 0.05); }
-                    100% { box-shadow: 0 0 30px rgba(139, 92, 246, 0.3); background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.15); }
-                }
-                `
-            }} />
         </div>
     );
 }

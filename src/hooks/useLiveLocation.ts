@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { getDevLocationsBase } from "../lib/envBasePath";
 
 export interface LocationData {
     lat: number;
@@ -48,7 +49,7 @@ export function useLiveLocation(deviceId: string): UseLiveLocationResult {
         setLoading(true);
         setError(null);
 
-        const docRef = doc(db, "dev_locations", deviceId);
+        const docRef = doc(db, getDevLocationsBase(), deviceId);
 
         const unsubscribe = onSnapshot(
             docRef,
@@ -62,23 +63,19 @@ export function useLiveLocation(deviceId: string): UseLiveLocationResult {
                         timestamp: data.timestamp || Date.now()
                     };
 
-                    // 1. Reject inaccurate GPS (>100m)
+                    // Reject inaccurate GPS (>100m)
                     if (newLoc.accuracy > 100) {
-                        console.log("[GPS] REJECTED accuracy:", newLoc.accuracy);
                         setLoading(false);
                         return;
                     }
 
-                    // 2. Require a NEW timestamp
+                    // Require a NEW timestamp
                     if (newLoc.timestamp === lastProcessedTimestampRef.current) {
                         setLoading(false);
                         return;
                     }
 
-                    // --- Accepted ---
                     lastProcessedTimestampRef.current = newLoc.timestamp;
-
-                    console.log("[GPS ACCEPTED]", newLoc.timestamp, "lat:", newLoc.lat.toFixed(6), "lon:", newLoc.lon.toFixed(6));
 
                     const prev = historyRef.current;
                     const newHistory = [...prev, newLoc].slice(-500);

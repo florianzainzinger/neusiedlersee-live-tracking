@@ -1,27 +1,156 @@
+/* ═══════════════════════════════════════════════════════════════
+   PREMIUM EVENT THEME — Time-of-day adaptive
+   Day/Morning/Sunset: dark frosted-glass cards · white text
+   Night: light frosted-glass cards · dark text
+   Sky scene top → blurred map bottom · Scroll-reveal
+   ═══════════════════════════════════════════════════════════════ */
+
 :root {
-  --background: #0f172a;
-  --foreground: #f8fafc;
+  /* ── Background ── */
+  --bg: #e0e8f2;
+
+  /* ── Hero text (outside cards, over sky/map) ── */
+  --hero-text: #ffffff;
+  --hero-text-shadow: 0 2px 20px rgba(0,0,0,0.35), 0 1px 6px rgba(0,0,0,0.25);
+  --hero-subtitle: rgba(255,255,255,0.82);
+  --section-label: rgba(255,255,255,0.6);
+
+  /* ── Global text fallback ── */
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255,255,255,0.72);
+  --text-muted: rgba(255,255,255,0.5);
+
+  /* ── Cards: dark frosted glass (default = day) ── */
+  --card-bg: rgba(20, 30, 60, 0.55);
+  --card-border: rgba(255,255,255,0.08);
+  --card-shadow: 0 8px 32px rgba(0,0,0,0.22);
+  --card-text: #ffffff;
+  --card-text-secondary: rgba(255,255,255,0.72);
+  --card-text-muted: rgba(255,255,255,0.45);
+  --card-hover-lift: 0 14px 44px rgba(0,0,0,0.3);
+  --card-inner-bg: rgba(255,255,255,0.07);
+  --card-inner-border: rgba(255,255,255,0.09);
+
+  /* ── Accent: Sporty Green ── */
+  --accent: #2d9e6a;
+  --accent-light: #3dbf80;
+  --accent-glow: rgba(45,158,106,0.3);
+
+  /* ── Badge ── */
+  --badge-bg: rgba(0,0,0,0.35);
+  --badge-border: rgba(255,255,255,0.12);
+
+  /* ── Map overlay ── */
+  --map-overlay-top: rgba(170,210,240,0.9);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f172a;
-    --foreground: #f8fafc;
-  }
+/* ── TIME-OF-DAY THEMES ────────────────────────────────────── */
+
+body.theme-morning {
+  --bg: #d8e6f8;
+  --hero-text: #ffffff;
+  --hero-text-shadow: 0 2px 20px rgba(20,60,120,0.35), 0 1px 6px rgba(0,0,0,0.2);
+  --hero-subtitle: rgba(255,255,255,0.82);
+  --section-label: rgba(255,255,255,0.6);
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255,255,255,0.72);
+  --text-muted: rgba(255,255,255,0.5);
+
+  --card-bg: rgba(12, 22, 48, 0.74);
+  --card-border: rgba(142,197,252,0.1);
+  --card-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  --card-text: #ffffff;
+  --card-text-secondary: rgba(255,255,255,0.72);
+  --card-text-muted: rgba(255,255,255,0.45);
+  --card-hover-lift: 0 14px 44px rgba(0,30,80,0.25);
+  --card-inner-bg: rgba(255,255,255,0.07);
+  --card-inner-border: rgba(142,197,252,0.1);
+
+  --accent: #28a060;
+  --accent-light: #3cc97a;
+  --accent-glow: rgba(40,160,96,0.3);
+
+  --badge-bg: rgba(0,0,0,0.3);
+  --badge-border: rgba(255,255,255,0.12);
+  --map-overlay-top: rgba(142,197,252,0.9);
 }
+
+body.theme-day {
+  /* Uses :root defaults */
+}
+
+body.theme-sunset {
+  --bg: #1e0f32;
+  --hero-text: #fff5eb;
+  --hero-text-shadow: 0 2px 20px rgba(100,30,60,0.5), 0 1px 6px rgba(0,0,0,0.3);
+  --hero-subtitle: rgba(255,245,235,0.8);
+  --section-label: rgba(255,220,180,0.55);
+  --text-primary: #fff5eb;
+  --text-secondary: rgba(255,245,235,0.72);
+  --text-muted: rgba(255,220,180,0.5);
+
+  --card-bg: rgba(28, 14, 50, 0.8);
+  --card-border: rgba(52,176,112,0.12);
+  --card-shadow: 0 8px 32px rgba(0,0,0,0.3);
+  --card-text: #ffffff;
+  --card-text-secondary: rgba(255,255,255,0.72);
+  --card-text-muted: rgba(255,220,180,0.45);
+  --card-hover-lift: 0 14px 44px rgba(100,30,60,0.25);
+  --card-inner-bg: rgba(255,200,150,0.07);
+  --card-inner-border: rgba(52,176,112,0.12);
+
+  --accent: #34b070;
+  --accent-light: #4dd990;
+  --accent-glow: rgba(52,176,112,0.3);
+
+  --badge-bg: rgba(0,0,0,0.4);
+  --badge-border: rgba(52,176,112,0.15);
+  --map-overlay-top: rgba(45,27,105,0.92);
+}
+
+body.theme-night {
+  --bg: #0c1220;
+  --hero-text: #e2e8f0;
+  --hero-text-shadow: 0 2px 20px rgba(0,0,0,0.6), 0 1px 6px rgba(0,0,0,0.4);
+  --hero-subtitle: rgba(203,213,225,0.78);
+  --section-label: rgba(148,163,184,0.6);
+  --text-primary: #e2e8f0;
+  --text-secondary: rgba(203,213,225,0.72);
+  --text-muted: rgba(148,163,184,0.55);
+
+  /* INVERTED: light frosted-glass cards at night */
+  --card-bg: rgba(255,255,255,0.88);
+  --card-border: rgba(0,0,0,0.08);
+  --card-shadow: 0 8px 32px rgba(0,0,0,0.12);
+  --card-text: #1a1a2e;
+  --card-text-secondary: #4b5563;
+  --card-text-muted: #9ca3af;
+  --card-hover-lift: 0 14px 44px rgba(0,0,0,0.15);
+  --card-inner-bg: rgba(0,0,0,0.04);
+  --card-inner-border: rgba(0,0,0,0.07);
+
+  --accent: #22885a;
+  --accent-light: #2d9e6a;
+  --accent-glow: rgba(34,136,90,0.25);
+
+  --badge-bg: rgba(255,255,255,0.12);
+  --badge-border: rgba(255,255,255,0.08);
+  --map-overlay-top: rgba(10,14,39,0.95);
+}
+
+/* ── BASE RESETS ───────────────────────────────────────────── */
 
 html,
 body {
   max-width: 100vw;
   overflow-x: hidden;
-  background-color: #0f172a;
+  background-color: var(--bg);
   overscroll-behavior: none;
 }
 
 body {
-  color: var(--foreground);
-  background-color: #0f172a;
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--text-primary);
+  font-family: 'Inter', Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -37,11 +166,7 @@ a {
   text-decoration: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
-}
+/* ── SHIMMER ANIMATION ─────────────────────────────────────── */
 
 @keyframes shimmerWalk {
   0% {
@@ -67,8 +192,254 @@ a {
   bottom: 0;
   background: linear-gradient(90deg,
       transparent 0%,
-      rgba(255, 255, 255, 0.3) 50%,
+      rgba(255, 255, 255, 0.5) 50%,
       transparent 100%);
   background-size: 200% 100%;
-  animation: shimmerWalk 2s linear infinite;
+  animation: shimmerWalk 2.5s ease-in-out infinite;
+}
+
+/* ── ANIMATIONS ────────────────────────────────────────────── */
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35);
+  }
+
+  70% {
+    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes photoFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slowDrift {
+  0% {
+    transform: scale(1.06) translate(0, 0);
+  }
+
+  33% {
+    transform: scale(1.06) translate(-6px, 3px);
+  }
+
+  66% {
+    transform: scale(1.06) translate(4px, -4px);
+  }
+
+  100% {
+    transform: scale(1.06) translate(0, 0);
+  }
+}
+
+/* ── SKY SCENE ANIMATIONS ─────────────────────────────────── */
+
+@keyframes celestialGlow {
+
+  0%,
+  100% {
+    opacity: 0.88;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.02);
+  }
+}
+
+.celestial-glow {
+  animation: celestialGlow 12s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes starTwinkle {
+
+  0%,
+  100% {
+    opacity: var(--star-opacity, 0.3);
+  }
+
+  50% {
+    opacity: calc(var(--star-opacity, 0.3) * 0.3);
+  }
+}
+
+.star {
+  animation: starTwinkle 4s ease-in-out infinite;
+}
+
+@keyframes cloudDrift {
+  from {
+    transform: translate3d(-150px, 0, 0);
+  }
+
+  to {
+    transform: translate3d(120vw, 0, 0);
+  }
+}
+
+.cloud {
+  animation-name: cloudDrift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform-style: preserve-3d;
+}
+
+/* ── GLASS CARD ────────────────────────────────────────────── */
+
+.glass-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 1.25rem;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: var(--card-shadow);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  /* Override text vars inside cards for theme adaptation */
+  --text-primary: var(--card-text);
+  --text-secondary: var(--card-text-secondary);
+  --text-muted: var(--card-text-muted);
+  color: var(--card-text);
+}
+
+.glass-card:hover {
+  box-shadow: var(--card-hover-lift);
+  transform: translateY(-2px);
+}
+
+/* ── INTERACTIVE CARD (clickable feedback) ─────────────────── */
+
+.interactive-card {
+  cursor: pointer;
+  user-select: none;
+}
+
+.interactive-card:active {
+  transform: translateY(0px) scale(0.97);
+  transition-duration: 0.1s;
+}
+
+/* ── TEAM MEMBER CARDS ─────────────────────────────────────── */
+
+.team-member-card {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.team-member-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 24px rgba(0,0,0,0.12) !important;
+  background: var(--card-inner-bg) !important;
+}
+
+/* ── PHOTO CARDS ───────────────────────────────────────────── */
+
+.photo-card {
+  transition: all 0.3s ease;
+}
+
+.photo-card:hover {
+  border-color: rgba(45, 158, 106, 0.2) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15) !important;
+  transform: translateY(-3px);
+}
+
+.photo-card:hover img {
+  transform: scale(1.02);
+}
+
+/* ── SCROLLBAR ─────────────────────────────────────────────── */
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+body.theme-night ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+body.theme-night ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+/* ── CONFETTI (live page celebration) ─────────────────────── */
+
+@keyframes confettiFall {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(80vh) rotate(720deg);
+    opacity: 0;
+  }
+}
+
+/* ── LEAFLET OVERRIDES ────────────────────────────────────── */
+
+.leaflet-control-container .leaflet-routing-container-hide {
+  display: none;
 }

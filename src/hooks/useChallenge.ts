@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { getChallengeBase } from "../lib/envBasePath";
 
 export interface ChallengeData {
     started: boolean;
@@ -36,7 +37,7 @@ export function useChallenge() {
         setLoading(true);
         setError(null);
 
-        const docRef = doc(db, "challenge", "live");
+        const docRef = doc(db, getChallengeBase(), "live");
 
         const unsubscribe = onSnapshot(
             docRef,

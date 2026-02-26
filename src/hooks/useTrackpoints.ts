@@ -3,6 +3,7 @@ import { collection, query, onSnapshot, limitToLast, orderBy } from "firebase/fi
 import { db } from "../lib/firebase";
 import { LocationPoint } from "../lib/geo";
 import { normalizeToMs, isValidMsTimestamp } from "../lib/normalizeTs";
+import { getChallengeBase } from "../lib/envBasePath";
 
 export function useTrackpoints() {
     const [trackpoints, setTrackpoints] = useState<LocationPoint[]>([]);
@@ -10,7 +11,7 @@ export function useTrackpoints() {
 
     useEffect(() => {
         const q = query(
-            collection(db, "challenge", "live", "track"),
+            collection(db, getChallengeBase(), "live", "track"),
             orderBy("tsMs", "asc")
         );
 
@@ -32,8 +33,6 @@ export function useTrackpoints() {
                         // Fallback: normalize data.tsMs (handles Firestore Timestamp objects)
                         tsMs = normalizeToMs(data.tsMs);
                     }
-
-                    console.log("track doc.id:", docSnap.id, "data.tsMs type:", typeof data.tsMs, "normalizedTsMs:", tsMs);
 
                     if (tsMs === null || !isValidMsTimestamp(tsMs)) return;
 

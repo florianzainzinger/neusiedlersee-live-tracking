@@ -70,7 +70,6 @@ export function getFixedStartDistanceKm(): number | null {
         let distKm = turf.length(sliced, { units: 'kilometers' });
         if (distKm < 0) distKm = 0;
         if (distKm > routeLengthKm) distKm = routeLengthKm;
-        console.log("[START DIST] computed:", distKm.toFixed(3), "km");
         return distKm;
     } catch (e) {
         console.error("Failed to compute fixed start distance:", e);

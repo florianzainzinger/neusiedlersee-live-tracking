@@ -1,5 +1,4 @@
 import { createServer } from 'http';
-import { parse } from 'url';
 import next from 'next';
 import { Server as SocketIOServer } from 'socket.io';
 
@@ -20,8 +19,7 @@ interface Location {
 app.prepare().then(() => {
     const server = createServer(async (req, res) => {
         try {
-            const parsedUrl = parse(req.url!, true);
-            await handle(req, res, parsedUrl);
+            await handle(req, res);
         } catch (err) {
             console.error('Error occurred handling', req.url, err);
             res.statusCode = 500;
@@ -29,15 +27,24 @@ app.prepare().then(() => {
         }
     });
 
-    const io = new SocketIOServer(server);
+    const io = new SocketIOServer(server, {
+        connectionStateRecovery: {},
+        maxHttpBufferSize: 1e4, // 10KB max payload
+    });
 
     const latestLocations = new Map<string, Location>();
     const trails = new Map<string, Location[]>();
 
+    // Per-socket rate limiting: max 2 location updates per second
+    const RATE_LIMIT_MS = 500;
+
     io.on('connection', (socket) => {
-        socket.on('viewer:join', (payload: { sessionId: string }) => {
-            const { sessionId } = payload;
-            if (!sessionId) return;
+        let lastUpdateTs = 0;
+
+        socket.on('viewer:join', (payload: unknown) => {
+            if (!payload || typeof payload !== 'object') return;
+            const { sessionId } = payload as { sessionId?: string };
+            if (!sessionId || typeof sessionId !== 'string') return;
 
             const room = `session:${sessionId}`;
             socket.join(room);
@@ -53,13 +60,24 @@ app.prepare().then(() => {
             }
         });
 
-        socket.on('location:update', (payload: Location) => {
-            const { sessionId, lat, lon, acc, ts } = payload;
+        socket.on('location:update', (payload: unknown) => {
+            // Rate limit
+            const now = Date.now();
+            if (now - lastUpdateTs < RATE_LIMIT_MS) return;
+            lastUpdateTs = now;
 
-            // Validate values
-            if (!sessionId || typeof lat !== 'number' || typeof lon !== 'number') return;
+            if (!payload || typeof payload !== 'object') return;
+            const { sessionId, lat, lon, acc, ts } = payload as Record<string, unknown>;
+
+            // Validate types
+            if (!sessionId || typeof sessionId !== 'string') return;
+            if (typeof lat !== 'number' || typeof lon !== 'number') return;
             if (typeof acc !== 'number' || typeof ts !== 'number') return;
             if (isNaN(lat) || isNaN(lon) || isNaN(acc) || isNaN(ts)) return;
+
+            // Validate coordinate ranges
+            if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return;
+            if (acc < 0 || acc > 10000) return;
 
             const location: Location = { sessionId, lat, lon, acc, ts };
 

@@ -31,12 +31,14 @@ function Live() {
     const [statsExpanded, setStatsExpanded] = useState(false);
     const [shareText, setShareText] = useState('Teilen');
     const [showCelebration, setShowCelebration] = useState(false);
+    const [mapReady, setMapReady] = useState(false);
 
     const mapRef = useRef<LeafletMap | null>(null);
     const markerRef = useRef<CircleMarker | null>(null);
     const accuracyCircleRef = useRef<Circle | null>(null);
     const completedRouteRef = useRef<LeafletGeoJSON | null>(null);
     const remainingRouteRef = useRef<LeafletGeoJSON | null>(null);
+    const baseRouteRef = useRef<LeafletGeoJSON | null>(null);
     const routeBoundsLoaded = useRef(false);
     const introAnimDoneRef = useRef(false);
 
@@ -70,15 +72,6 @@ function Live() {
             });
         }
     }, [mounted]);
-
-    // Diagnostic log
-    useEffect(() => {
-        console.log("LIVE NAV", {
-            pathname: window.location.pathname,
-            ready: routeReady,
-            hasRouteLine: !!routeLine
-        });
-    }, [routeReady, routeLine]);
 
     // Hook must be called before early returns
     const {
@@ -137,34 +130,13 @@ function Live() {
                 }).setView([47.8, 16.8], 10);
 
                 mapRef.current = map;
+                setMapReady(true);
 
-                // Dark map tiles (CartoDB Dark Matter)
-                L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                // Colorful clean map tiles (CartoDB Voyager)
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
                     maxZoom: 19,
                     subdomains: 'abcd'
                 }).addTo(map);
-
-                // Load GeoJSON route just for initial bounds fitting
-                fetch(challengeConfig.routeGeoJsonUrl)
-                    .then(res => res.json())
-                    .then(geojsonData => {
-                        // Draw the full route as a faint base layer
-                        const baseRoute = L.geoJSON(geojsonData, {
-                            style: {
-                                color: '#334155',
-                                weight: 4,
-                                opacity: 0.5,
-                                dashArray: '6, 8'
-                            }
-                        }).addTo(map);
-
-                        // Fit to route initially if we have no location
-                        if (!location && !routeBoundsLoaded.current) {
-                            map.fitBounds(baseRoute.getBounds(), { padding: [50, 50] });
-                            routeBoundsLoaded.current = true;
-                        }
-                    })
-                    .catch(e => console.error("Error loading route geojson:", e));
 
                 // Add marker
                 markerRef.current = L.circleMarker([0, 0], {
@@ -196,6 +168,28 @@ function Live() {
             }
         };
     }, [mounted]);
+
+    // Draw base route reactively from routeLine hook (more reliable than inline fetch)
+    useEffect(() => {
+        if (!mapReady || !mapRef.current || !routeLine) return;
+        if (baseRouteRef.current) return; // already drawn
+
+        (async () => {
+            const L = (await import('leaflet')).default;
+            const map = mapRef.current;
+            if (!map) return;
+
+            baseRouteRef.current = L.geoJSON(
+                { type: 'FeatureCollection', features: [routeLine] } as any,
+                { style: { color: '#111111', weight: 3.5, opacity: 0.8, dashArray: '8, 10' } }
+            ).addTo(map);
+
+            if (!routeBoundsLoaded.current && !location) {
+                map.fitBounds(baseRouteRef.current.getBounds(), { padding: [50, 50] });
+                routeBoundsLoaded.current = true;
+            }
+        })();
+    }, [mapReady, routeLine, location]);
 
     // Update markers when location changes
     useEffect(() => {
@@ -261,29 +255,23 @@ function Live() {
                 remainingRouteRef.current = null;
             }
 
-            console.log("LIVE SEGMENTS", {
-                done: challenge.done, aborted: challenge.aborted,
-                hasCompleted: !!completedSegment, hasRemaining: !!remainingSegment
-            });
-
-            // Draw completed segment — gold if done, red if aborted, green if active
+            // Draw completed segment — state-based glow
             if (completedSegment) {
-                const routeColor = challenge.aborted ? '#ef4444' : (challenge.done ? '#FFD700' : '#22c55e');
-                const routeWeight = (challenge.done || challenge.aborted) ? 7 : 6;
+                const routeColor = challenge.aborted ? '#ef4444' : (challenge.done ? '#2d9e6a' : '#10b981');
+                const routeWeight = (challenge.done || challenge.aborted) ? 7 : 5;
 
-                // Glow layer (thick, low opacity) for done/aborted states
-                if (challenge.done || challenge.aborted) {
-                    const glowColor = challenge.aborted ? '#ef4444' : '#FFD700';
-                    L.geoJSON(completedSegment, {
-                        style: {
-                            color: glowColor,
-                            weight: 16,
-                            opacity: 0.2,
-                            lineCap: 'round',
-                            lineJoin: 'round'
-                        }
-                    }).addTo(map);
-                }
+                // Glow layer — emerald for active, gold for done, red for aborted
+                const glowColor = challenge.aborted ? 'rgba(239, 68, 68, 0.3)' : (challenge.done ? 'rgba(45, 158, 106, 0.35)' : 'rgba(16, 185, 129, 0.25)');
+                const glowWeight = (challenge.done || challenge.aborted) ? 20 : 14;
+                L.geoJSON(completedSegment, {
+                    style: {
+                        color: glowColor,
+                        weight: glowWeight,
+                        opacity: 1,
+                        lineCap: 'round',
+                        lineJoin: 'round'
+                    }
+                }).addTo(map);
 
                 completedRouteRef.current = L.geoJSON(completedSegment, {
                     style: {
@@ -298,9 +286,9 @@ function Live() {
             if (remainingSegment) {
                 remainingRouteRef.current = L.geoJSON(remainingSegment, {
                     style: {
-                        color: '#334155',
+                        color: '#1a1a1a',
                         weight: 4,
-                        opacity: 0.5,
+                        opacity: 0.7,
                         dashArray: '6, 8'
                     }
                 }).addTo(map);
@@ -329,7 +317,7 @@ function Live() {
             try {
                 await navigator.share({
                     title: challengeConfig.challengeTitle,
-                    text: 'Verfolge uns live bei der 100km Challenge!',
+                    text: 'Verfolge uns live bei der 111km Challenge!',
                     url: url,
                 });
                 return;
@@ -349,11 +337,11 @@ function Live() {
     const isFinalState = challenge.done || challenge.aborted;
     const connectionText = isAborted ? 'ABGEBROCHEN' : (isSuccess ? 'GESCHAFFT' : (isOffline ? 'Offline' : (loading ? 'Connecting...' : (error ? 'Error' : 'LIVE'))));
     const isLivePulse = (challenge.started && !isOffline) || isSuccess;
-    const goldGradient = { background: 'linear-gradient(90deg, #FFD700, #FFA500)', WebkitBackgroundClip: 'text' as const, WebkitTextFillColor: 'transparent' as const };
-    const statColor = isSuccess ? goldGradient : (isAborted ? { color: '#ef4444' } : {});
+    const goldGradient = { background: 'linear-gradient(90deg, #1a7a4a, #2d9e6a)', WebkitBackgroundClip: 'text' as const, WebkitTextFillColor: 'transparent' as const };
+    const statColor = isSuccess ? goldGradient : (isAborted ? { color: '#dc2626' } : {});
 
     return (
-        <div className={inter.className} style={{ display: 'flex', flexDirection: 'column', height: '100vh', margin: 0, backgroundColor: '#020617', color: 'white', overflow: 'hidden' }}>
+        <div className={inter.className} style={{ display: 'flex', flexDirection: 'column', height: '100vh', margin: 0, backgroundColor: 'var(--bg)', color: 'var(--text-primary)', overflow: 'hidden' }}>
             <Head>
                 <title>Live Map | {challengeConfig.challengeTitle}</title>
             </Head>
@@ -366,11 +354,12 @@ function Live() {
                     {/* Minimal Back Button */}
                     <Link href="/" style={{
                         display: 'inline-flex', alignItems: 'center', gap: '6px',
-                        background: 'rgba(15, 23, 42, 0.7)', backdropFilter: 'blur(12px)',
+                        background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(16px)',
                         padding: '0.5rem 1rem', borderRadius: '9999px',
-                        border: '1px solid rgba(255,255,255,0.1)',
-                        fontSize: '0.875rem', fontWeight: 600, color: '#94a3b8',
-                        textDecoration: 'none', transition: 'all 0.2s'
+                        border: '1px solid rgba(0,0,0,0.08)',
+                        fontSize: '0.8rem', fontWeight: 600, color: '#1f2937',
+                        textDecoration: 'none', transition: 'all 0.2s',
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
                     }}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
                         Zur Übersicht
@@ -379,7 +368,7 @@ function Live() {
 
                 {/* Center: LIVE Badge & Last Update */}
                 <div style={{ position: 'absolute', top: '1rem', left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'auto' }}>
-                    <div style={{ background: 'rgba(15, 23, 42, 0.7)', backdropFilter: 'blur(12px)', padding: '0.5rem 1rem', borderRadius: '9999px', border: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', gap: '0.5rem', boxShadow: isLivePulse ? '0 0 15px rgba(16,185,129,0.3)' : '0 4px 20px rgba(0,0,0,0.5)' }}>
+                    <div style={{ background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(16px)', padding: '0.5rem 1rem', borderRadius: '9999px', border: '1px solid rgba(0,0,0,0.08)', display: 'flex', alignItems: 'center', gap: '0.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}>
                         <div style={{
                             width: '8px',
                             height: '8px',
@@ -388,18 +377,18 @@ function Live() {
                             boxShadow: isLivePulse ? '0 0 10px #10b981' : 'none',
                             animation: isLivePulse ? 'pulse 2s infinite' : 'none'
                         }} />
-                        <span style={{ fontSize: '0.875rem', fontWeight: '700', letterSpacing: '0.05em', color: isLivePulse ? '#f8fafc' : '#cbd5e1' }}>{connectionText}</span>
+                        <span style={{ fontSize: '0.8rem', fontWeight: '700', letterSpacing: '0.08em', color: isLivePulse ? '#111827' : '#6b7280' }}>{connectionText}</span>
                     </div>
                 </div>
 
                 {/* Right: Actions */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', pointerEvents: 'auto' }}>
-                    <button onClick={handleToggleFollow} style={{ background: isAutoFollowing ? 'rgba(13, 148, 136, 0.8)' : 'rgba(15, 23, 42, 0.7)', backdropFilter: 'blur(12px)', color: 'white', border: '1px solid rgba(255,255,255,0.1)', padding: '0.5rem 1rem', borderRadius: '9999px', fontSize: '0.875rem', fontWeight: '600', cursor: 'pointer', transition: 'all 0.2s', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <button onClick={handleToggleFollow} style={{ background: isAutoFollowing ? '#059669' : 'rgba(255,255,255,0.92)', backdropFilter: 'blur(16px)', color: isAutoFollowing ? 'white' : '#1f2937', border: '1px solid rgba(0,0,0,0.08)', padding: '0.5rem 1rem', borderRadius: '9999px', fontSize: '0.8rem', fontWeight: '600', cursor: 'pointer', transition: 'all 0.2s', display: 'flex', alignItems: 'center', gap: '0.5rem', boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle></svg>
                         {isAutoFollowing ? 'Tracking' : 'Frei'}
                     </button>
                     {/* Share Button preserved for utility, kept minimal */}
-                    <button onClick={handleShare} style={{ background: 'rgba(15, 23, 42, 0.7)', backdropFilter: 'blur(12px)', color: '#94a3b8', border: '1px solid rgba(255,255,255,0.1)', padding: '0.4rem 0.8rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer', alignItems: 'center', display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                    <button onClick={handleShare} style={{ background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(16px)', color: '#1f2937', border: '1px solid rgba(0,0,0,0.08)', padding: '0.4rem 0.8rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer', alignItems: 'center', display: 'flex', gap: '0.5rem', justifyContent: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
                         {shareText}
                     </button>
@@ -408,32 +397,31 @@ function Live() {
             </div>
 
             {/* Map Container */}
-            <div id="map" style={{ flexGrow: 1, backgroundColor: '#020617' }} />
+            <div id="map" style={{ flexGrow: 1, backgroundColor: 'transparent' }} />
 
-            {/* Mobile-First Stats Drawer */}
-            <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 1000, pointerEvents: 'none' }}>
-                <div style={{ background: 'linear-gradient(180deg, rgba(2,6,23,0) 0%, rgba(2,6,23,0.9) 100%)', padding: '1rem', paddingBottom: '2rem', pointerEvents: 'auto', borderTop: '1px solid rgba(255,255,255,0.05)', backdropFilter: 'blur(8px)' }}>
+            {/* Fixed Glass Stats Panel — no scroll bug */}
+            <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 1000, pointerEvents: 'none' }}>
+                <div style={{ background: 'rgba(255,255,255,0.95)', padding: '1.5rem', paddingBottom: 'max(2.5rem, env(safe-area-inset-bottom, 2.5rem))', pointerEvents: 'auto', borderTop: '1px solid rgba(0,0,0,0.08)', backdropFilter: 'blur(20px)', boxShadow: '0 -4px 24px rgba(0,0,0,0.1)' }}>
 
                     {/* Header line */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1rem', cursor: 'pointer' }} onClick={() => setStatsExpanded(!statsExpanded)}>
                         <div>
-                            <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600 }}>Seit Start</div>
-                            <div style={{ fontSize: '2rem', fontWeight: '800', lineHeight: 1, ...statColor }}>{challenge.started ? formatTime(elapsedMs) : '00h 00m 00s'}</div>
+                            <div style={{ fontSize: '0.7rem', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.12em', fontWeight: 600 }}>Seit Start</div>
+                            <div style={{ fontSize: '2rem', fontWeight: '800', lineHeight: 1, color: '#111827', ...statColor }}>{challenge.started ? formatTime(elapsedMs) : '00h 00m 00s'}</div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                            <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: 600 }}>Zurückgelegt</div>
-                            <div style={{ fontSize: '1.5rem', fontWeight: '800', lineHeight: 1, ...(isSuccess ? goldGradient : (isAborted ? { color: '#ef4444' } : { color: '#2dd4bf' })) }}>{distanceKm.toFixed(1)} <span style={{ fontSize: '1rem', color: '#94a3b8' }}>km</span></div>
+                            <div style={{ fontSize: '0.7rem', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.12em', fontWeight: 600 }}>Zurückgelegt</div>
+                            <div style={{ fontSize: '1.5rem', fontWeight: '800', lineHeight: 1, ...(isSuccess ? goldGradient : (isAborted ? { color: '#dc2626' } : { color: '#1a7a4a' })) }}>{distanceKm.toFixed(1)} <span style={{ fontSize: '1rem', color: '#6b7280' }}>km</span></div>
                         </div>
                     </div>
 
                     {/* Progress Bar */}
                     {challenge.started && (
-                        <div style={{ height: '4px', background: 'rgba(255,255,255,0.1)', borderRadius: '9999px', overflow: 'hidden', position: 'relative', marginBottom: statsExpanded ? '1rem' : '0' }}>
+                        <div style={{ height: '5px', background: 'rgba(0,0,0,0.08)', borderRadius: '9999px', overflow: 'hidden', position: 'relative', marginBottom: statsExpanded ? '1rem' : '0' }}>
                             <div style={{
                                 position: 'absolute', top: 0, left: 0, height: '100%',
                                 width: `${Math.min(100, (distanceKm / challengeConfig.plannedDistanceKm) * 100)}%`,
-                                background: isSuccess ? 'linear-gradient(90deg, #facc15, #FFA500)' : (isAborted ? '#ef4444' : 'linear-gradient(90deg, #0d9488, #2dd4bf)'),
-                                boxShadow: isSuccess ? '0 0 15px #facc15' : (isAborted ? '0 0 10px #ef4444' : '0 0 10px #2dd4bf'),
+                                background: isSuccess ? 'linear-gradient(90deg, #1a7a4a, #2d9e6a)' : (isAborted ? '#dc2626' : 'linear-gradient(90deg, #059669, #34d399)'),
                                 transition: 'width 1s ease-out'
                             }} />
                         </div>
@@ -441,35 +429,35 @@ function Live() {
 
                     {/* Expandable Inner Stats */}
                     {statsExpanded && (
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '1.5rem', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '1.5rem', animation: 'fadeIn 0.2s' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginTop: '1.5rem', borderTop: '1px solid rgba(0,0,0,0.08)', paddingTop: '1.5rem', animation: 'fadeIn 0.2s' }}>
                             <div>
-                                <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: '600', textTransform: 'uppercase' }}>Ø Pace</div>
-                                <div style={{ fontSize: '1.25rem', fontWeight: '700', ...statColor }}>{displayPace}</div>
+                                <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.12em' }}>Ø Pace</div>
+                                <div style={{ fontSize: '1.25rem', fontWeight: '700', color: '#111827', ...statColor }}>{displayPace}</div>
                             </div>
                             <div>
-                                <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: '600', textTransform: 'uppercase' }}>Ø Speed</div>
-                                <div style={{ fontSize: '1.25rem', fontWeight: '700', ...statColor }}>{displaySpeed.toFixed(1)} <span style={{ fontSize: '0.875rem', color: '#64748b' }}>km/h</span></div>
+                                <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.12em' }}>Ø Speed</div>
+                                <div style={{ fontSize: '1.25rem', fontWeight: '700', color: '#111827', ...statColor }}>{displaySpeed.toFixed(1)} <span style={{ fontSize: '0.875rem', color: '#6b7280' }}>km/h</span></div>
                             </div>
                             <div>
-                                <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: '600', textTransform: 'uppercase' }}>Verbleibend</div>
-                                <div style={{ fontSize: '1.25rem', fontWeight: '700' }}>{remainingKm.toFixed(1)} <span style={{ fontSize: '0.875rem', color: '#64748b' }}>km</span></div>
+                                <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.12em' }}>Verbleibend</div>
+                                <div style={{ fontSize: '1.25rem', fontWeight: '700', color: '#111827' }}>{remainingKm.toFixed(1)} <span style={{ fontSize: '0.875rem', color: '#6b7280' }}>km</span></div>
                             </div>
                             {!isFinalState && (
                                 <div>
-                                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: '600', textTransform: 'uppercase' }}>Zielzeit (ETA)</div>
-                                    <div style={{ fontSize: '1rem', fontWeight: '700', color: 'white' }}>
+                                    <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.12em' }}>Zielzeit (ETA)</div>
+                                    <div style={{ fontSize: '1rem', fontWeight: '700', color: '#111827' }}>
                                         {displayEta}
                                     </div>
                                 </div>
                             )}
                             {isAborted && (
                                 <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '0.5rem', background: 'rgba(239, 68, 68, 0.1)', borderRadius: '0.5rem', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
-                                    <div style={{ fontSize: '0.875rem', fontWeight: '700', color: '#ef4444' }}>⚠️ Challenge abgebrochen</div>
-                                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>Kein Teilnehmer mehr übrig.</div>
+                                    <div style={{ fontSize: '0.875rem', fontWeight: '700', color: '#ef4444' }}>Challenge abgebrochen</div>
+                                    <div style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: '0.25rem' }}>Kein Teilnehmer mehr übrig.</div>
                                 </div>
                             )}
                             {challenge.startTime && (
-                                <div style={{ gridColumn: '1 / -1', marginTop: '0.5rem', fontSize: '0.75rem', color: '#64748b', textAlign: 'center' }}>
+                                <div style={{ gridColumn: '1 / -1', marginTop: '0.5rem', fontSize: '0.75rem', color: '#6b7280', textAlign: 'center' }}>
                                     Start: {toDateSafe(challenge.startTime)?.toLocaleString('de-DE')}
                                 </div>
                             )}
@@ -477,7 +465,7 @@ function Live() {
                     )}
 
                     <div style={{ textAlign: 'center', marginTop: statsExpanded ? '1rem' : '0.5rem' }} onClick={() => setStatsExpanded(!statsExpanded)}>
-                        <div style={{ width: '32px', height: '4px', background: 'rgba(255,255,255,0.2)', borderRadius: '9999px', margin: '0 auto', cursor: 'pointer' }} />
+                        <div style={{ width: '32px', height: '4px', background: 'rgba(0,0,0,0.15)', borderRadius: '9999px', margin: '0 auto', cursor: 'pointer' }} />
                     </div>
                 </div>
             </div>
@@ -501,34 +489,34 @@ function Live() {
                         }}
                     >✕</button>
                     <div style={{ fontSize: '3rem', marginBottom: '0.5rem' }}>🎉</div>
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: '800', color: '#FFD700', margin: '0 0 0.25rem' }}>
+                    <h2 style={{ fontSize: '1.5rem', fontWeight: '800', color: '#2d9e6a', margin: '0 0 0.25rem' }}>
                         Challenge geschafft!
                     </h2>
                     <p style={{ color: '#94a3b8', fontSize: '0.875rem', margin: '0 0 1.5rem' }}>
-                        Neusiedlersee 100km gemeistert
+                        Neusiedlersee 111km gemeistert
                     </p>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', maxWidth: '400px', margin: '0 auto' }}>
                         <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '1rem', padding: '1rem' }}>
                             <div style={{ fontSize: '0.7rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>Strecke</div>
-                            <div style={{ fontSize: '1.5rem', fontWeight: '800', background: 'linear-gradient(90deg, #FFD700, #FFA500)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                            <div style={{ fontSize: '1.5rem', fontWeight: '800', background: 'linear-gradient(90deg, #1a7a4a, #2d9e6a)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
                                 {(challenge.finalDistance || distanceKm).toFixed(1)} km
                             </div>
                         </div>
                         <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '1rem', padding: '1rem' }}>
                             <div style={{ fontSize: '0.7rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>Zeit</div>
-                            <div style={{ fontSize: '1.5rem', fontWeight: '800', background: 'linear-gradient(90deg, #FFD700, #FFA500)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                            <div style={{ fontSize: '1.5rem', fontWeight: '800', background: 'linear-gradient(90deg, #1a7a4a, #2d9e6a)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
                                 {formatTime(elapsedMs)}
                             </div>
                         </div>
                         <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '1rem', padding: '1rem' }}>
                             <div style={{ fontSize: '0.7rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>Ø Pace</div>
-                            <div style={{ fontSize: '1.5rem', fontWeight: '800', background: 'linear-gradient(90deg, #FFD700, #FFA500)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                            <div style={{ fontSize: '1.5rem', fontWeight: '800', background: 'linear-gradient(90deg, #1a7a4a, #2d9e6a)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
                                 {paceString}
                             </div>
                         </div>
                         <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '1rem', padding: '1rem' }}>
                             <div style={{ fontSize: '0.7rem', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 600 }}>Team</div>
-                            <div style={{ fontSize: '1.5rem', fontWeight: '800', background: 'linear-gradient(90deg, #FFD700, #FFA500)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                            <div style={{ fontSize: '1.5rem', fontWeight: '800', background: 'linear-gradient(90deg, #1a7a4a, #2d9e6a)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
                                 {challenge.participants} / 6
                             </div>
                         </div>
@@ -542,7 +530,7 @@ function Live() {
                                 left: `${Math.random() * 100}%`,
                                 width: `${6 + Math.random() * 6}px`,
                                 height: `${6 + Math.random() * 6}px`,
-                                background: ['#FFD700', '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7'][i % 6],
+                                background: ['#2d9e6a', '#34d399', '#4ECDC4', '#45B7D1', '#96CEB4', '#1a7a4a'][i % 6],
                                 borderRadius: Math.random() > 0.5 ? '50%' : '2px',
                                 animation: `confettiFall ${2 + Math.random() * 2}s ease-in ${Math.random() * 1.5}s forwards`,
                                 opacity: 0.9,
@@ -553,25 +541,6 @@ function Live() {
                 </div>
             )}
 
-            <style dangerouslySetInnerHTML={{
-                __html: `
-                @keyframes pulse {
-                    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
-                    70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
-                    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-                }
-                @keyframes fadeIn {
-                    from { opacity: 0; transform: translateY(10px); }
-                    to { opacity: 1; transform: translateY(0); }
-                }
-                @keyframes confettiFall {
-                    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
-                    100% { transform: translateY(80vh) rotate(720deg); opacity: 0; }
-                }
-                .leaflet-control-container .leaflet-routing-container-hide {
-                    display: none;
-                }
-            `}} />
         </div >
     );
 }

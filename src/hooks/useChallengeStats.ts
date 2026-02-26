@@ -154,34 +154,21 @@ export function useChallengeStats(
                         continue;
                     }
 
-                    // DEBUG: raw trackpoint input
-                    console.log("---- TRACKPOINT RECEIVED ----");
-                    console.log("tsMs:", entryTsMs);
-                    console.log("lat:", pt.lat);
-                    console.log("lon:", pt.lon);
-                    console.log("Last valid BEFORE:", lastValidDistanceRef.current);
-
                     const progress = getRouteProgress(pt.lat, pt.lon);
 
                     let ptDistanceKm: number;
 
                     if (progress) {
-                        console.log("Projected distance:", progress.distanceKm);
                         ptDistanceKm = Math.max(0, progress.distanceKm - startDistanceKm);
                         lastValidDistanceRef.current = progress.distanceKm;
                         lastValidSegmentsRef.current = {
                             completed: progress.completedSegment,
                             remaining: progress.remainingSegment
                         };
-                        console.log("Last valid AFTER:", lastValidDistanceRef.current);
                     } else {
                         // Off-route: Use last valid distance
-                        console.log("Off-route detected: getRouteProgress returned null");
                         ptDistanceKm = Math.max(0, lastValidDistanceRef.current - startDistanceKm);
                     }
-
-                    console.log("series entry tsMs:", entryTsMs, "distanceKm:", ptDistanceKm);
-                    console.log("----------------------------");
 
                     trackpointSeriesRef.current.push({
                         tsMs: entryTsMs,
@@ -230,7 +217,6 @@ export function useChallengeStats(
             if (reconstructed) {
                 completedSegment = reconstructed.completed;
                 remainingSegment = reconstructed.remaining;
-                console.log("RECONSTRUCTED segments at", absoluteDistKm.toFixed(2), "km");
             }
         }
 
@@ -298,15 +284,6 @@ export function useChallengeStats(
             const timeStr = hours > 0 ? `noch ${hours}h ${mins}m` : `noch ${mins}m`;
 
             etaString = `Ankunft ca. ${formatClockTime(targetTime)} Uhr (${timeStr})`;
-        }
-
-        // DEBUG: final state info
-        if (isFinalState) {
-            console.log("done:", challenge.done, "aborted:", challenge.aborted,
-                "distanceKm:", distanceKm,
-                "hasCompletedSegment:", !!completedSegment,
-                "hasRemainingSegment:", !!remainingSegment,
-                "seriesLength:", trackpointSeriesRef.current.length);
         }
 
         const result: FrozenState = {

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { collection, query, orderBy, onSnapshot } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { normalizeToMs, isValidMsTimestamp } from "../lib/normalizeTs";
+import { getChallengeBase } from "../lib/envBasePath";
 
 export interface PhotoData {
     id: string;
@@ -74,13 +75,12 @@ export function usePhotos(trackpointKmSeries?: { tsMs: number; distanceKm: numbe
 
     // Subscribe to Firestore photos — only extracts raw data, no km computation
     useEffect(() => {
-        const photosRef = collection(db, "challenge", "live", "photos");
+        const photosRef = collection(db, getChallengeBase(), "live", "photos");
         const q = query(photosRef, orderBy("tsMs", "desc"));
 
         const unsubscribe = onSnapshot(
             q,
             (snapshot) => {
-                console.log("Photo count:", snapshot.size);
                 const photos: RawPhoto[] = [];
 
                 snapshot.forEach((docSnap) => {
@@ -104,8 +104,6 @@ export function usePhotos(trackpointKmSeries?: { tsMs: number; distanceKm: numbe
                     if (tsMs === null || !isValidMsTimestamp(tsMs)) {
                         tsMs = Date.now();
                     }
-
-                    console.log("photo doc.id:", docSnap.id, "data.tsMs type:", typeof data.tsMs, "normalizedTsMs:", tsMs);
 
                     photos.push({
                         id: docSnap.id,
@@ -135,17 +133,10 @@ export function usePhotos(trackpointKmSeries?: { tsMs: number; distanceKm: numbe
         // Ensure series is sorted ascending by tsMs
         const sorted = [...series].sort((a, b) => a.tsMs - b.tsMs);
 
-        console.log("Photo km recompute: series length:", sorted.length, "rawPhotos:", rawPhotos.length);
-        if (sorted.length > 0) {
-            console.log("Series range:", sorted[0].tsMs, "to", sorted[sorted.length - 1].tsMs);
-        }
-
         return rawPhotos.map((raw) => {
             const km = getDistanceAtTs(raw.tsMs, sorted);
             // Use km !== null (not !km) so that 0 is valid
             const kmMarkerText = km !== null ? km.toFixed(1) : "\u2014";
-
-            console.log("photoTs:", raw.tsMs, "resolvedDistanceKm:", km, "text:", kmMarkerText);
 
             return {
                 id: raw.id,
