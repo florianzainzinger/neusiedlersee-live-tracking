@@ -12,9 +12,10 @@ import type { Map as LeafletMap } from 'leaflet';
 
 interface BlurMapBackgroundProps {
     debug?: boolean;
+    onReady?: () => void;
 }
 
-export default function BlurMapBackground({ debug = false }: BlurMapBackgroundProps) {
+export default function BlurMapBackground({ debug = false, onReady }: BlurMapBackgroundProps) {
     const [mounted, setMounted] = useState(false);
     const [mapMounted, setMapMounted] = useState(false);
     const [tileCount, setTileCount] = useState(0);
@@ -86,10 +87,20 @@ export default function BlurMapBackground({ debug = false }: BlurMapBackgroundPr
                 boxZoom: false,
                 keyboard: false,
                 touchZoom: false,
+                trackResize: false, // Ensure it's purely decorative
             }).setView([47.8, 16.8], 10);
+
+            // Force interaction off on leaflet container
+            if (map.getContainer()) {
+                map.getContainer().style.pointerEvents = 'none';
+            }
 
             mapRef.current = map;
             setMapMounted(true);
+            // Signal ready after a short delay to let tiles begin rendering
+            if (onReady) {
+                setTimeout(onReady, 300);
+            }
 
             let tiles = 0;
             const tileLayer = L.tileLayer(
@@ -107,6 +118,7 @@ export default function BlurMapBackground({ debug = false }: BlurMapBackgroundPr
                 const geojsonData = await res.json();
                 L.geoJSON(geojsonData, {
                     style: { color: '#1a7a4a', weight: 8, opacity: 0.9 },
+                    interactive: false, // Ensure GeoJSON doesn't capture events
                 }).addTo(map);
                 map.fitBounds(L.geoJSON(geojsonData).getBounds(), {
                     padding: [100, 100],
@@ -137,7 +149,7 @@ export default function BlurMapBackground({ debug = false }: BlurMapBackgroundPr
                     top: 0,
                     left: 0,
                     width: '100vw',
-                    height: '100vh',
+                    height: '100%',
                     zIndex: 0,
                     pointerEvents: 'none',
                     overflow: 'hidden',
@@ -153,18 +165,21 @@ export default function BlurMapBackground({ debug = false }: BlurMapBackgroundPr
                         left: 0,
                         width: '100vw',
                         height: '130vh',
+                        pointerEvents: 'none',
                         willChange: 'transform',
                     }}
                 >
                     {/* The actual Leaflet map */}
                     <div
                         id="blur-bg-map"
+                        className="ff-degrade-blur"
                         style={{
                             width: '100%',
                             height: '100%',
                             filter: 'blur(3px) saturate(1.15) brightness(0.78)',
                             transform: 'scale(1.06)',
                             animation: 'slowDrift 80s ease-in-out infinite',
+                            pointerEvents: 'none',
                         }}
                     />
                 </div>
@@ -177,7 +192,7 @@ export default function BlurMapBackground({ debug = false }: BlurMapBackgroundPr
                     top: 0,
                     left: 0,
                     width: '100vw',
-                    height: '100vh',
+                    height: '100%',
                     zIndex: 1,
                     pointerEvents: 'none',
                     background: overlay,
@@ -202,6 +217,7 @@ export default function BlurMapBackground({ debug = false }: BlurMapBackgroundPr
                         fontFamily: 'monospace',
                         color: '#fff',
                         lineHeight: 1.6,
+                        pointerEvents: 'none', // Fix debug overlay blocking clicks!
                     }}
                 >
                     <div style={{ color: '#4ade80', fontWeight: 700, marginBottom: 4 }}>MAP DEBUG</div>
@@ -209,6 +225,8 @@ export default function BlurMapBackground({ debug = false }: BlurMapBackgroundPr
                     <div>container: {containerSize.w}x{containerSize.h}</div>
                     <div>tiles loaded: {tileCount}</div>
                     <div>scrollFade: {scrollFade.toFixed(2)}</div>
+                    <div style={{ color: '#fbbf24', marginTop: 4 }}>Pointer Events: OFF</div>
+                    <div style={{ color: '#fbbf24' }}>Wheel Zoom: OFF</div>
                 </div>
             )}
         </>

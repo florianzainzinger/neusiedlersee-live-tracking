@@ -110,8 +110,6 @@ const CLOUDS = [
     { x: -5, y: 12, w: 200, h: 70, opacity: 0.7, speed: 180, delay: 0 },
     { x: 30, y: 5, w: 250, h: 85, opacity: 0.6, speed: 220, delay: -40 },
     { x: 60, y: 18, w: 170, h: 60, opacity: 0.65, speed: 160, delay: -20 },
-    { x: 85, y: 8, w: 220, h: 75, opacity: 0.5, speed: 200, delay: -80 },
-    { x: 15, y: 25, w: 160, h: 55, opacity: 0.55, speed: 170, delay: -60 },
 ];
 
 export default function SkyScene() {
@@ -137,11 +135,24 @@ export default function SkyScene() {
             const opacity = Math.max(0, 1 - y / (vh * 0.65));
             const translateY = -y * 0.45;
             el.style.opacity = String(opacity);
-            el.style.transform = `translateY(${translateY}px)`;
+            // Use translate3d for GPU acceleration without needing global will-change
+            el.style.transform = `translate3d(0, ${translateY}px, 0)`;
         };
-        window.addEventListener('scroll', onScroll, { passive: true });
+
+        let ticking = false;
+        const scrollListener = () => {
+            if (!ticking) {
+                window.requestAnimationFrame(() => {
+                    onScroll();
+                    ticking = false;
+                });
+                ticking = true;
+            }
+        };
+
+        window.addEventListener('scroll', scrollListener, { passive: true });
         onScroll();
-        return () => window.removeEventListener('scroll', onScroll);
+        return () => window.removeEventListener('scroll', scrollListener);
     }, [mounted]);
 
     if (!mounted) return null;
@@ -165,7 +176,7 @@ export default function SkyScene() {
                 zIndex: 2,
                 pointerEvents: 'none',
                 overflow: 'hidden',
-                willChange: 'transform, opacity',
+                // willChange removed here; it forces a massive GPU layer compositing that stutters Firefox
                 maskImage: 'linear-gradient(to bottom, black 0%, black 50%, transparent 82%)',
                 WebkitMaskImage: 'linear-gradient(to bottom, black 0%, black 50%, transparent 82%)',
             }}

@@ -7,7 +7,7 @@
     "clean": "rmdir /s /q .next 2>nul & rmdir /s /q out 2>nul",
     "build:clean": "npm run clean && next build",
     "build": "next build",
-    "start": "NODE_ENV=production node server.js",
+    "start": "NODE_ENV=production npx tsx server.ts",
     "lint": "next lint"
   },
   "dependencies": {
@@ -20,7 +20,8 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "socket.io": "^4.8.3",
-    "socket.io-client": "^4.8.3"
+    "socket.io-client": "^4.8.3",
+    "tsx": "^4.21.0"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.21",
@@ -29,7 +30,6 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
-    "tsx": "^4.21.0",
     "typescript": "^5"
   }
 }
