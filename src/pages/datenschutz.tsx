@@ -10,8 +10,6 @@ const PAGE_BG = 'linear-gradient(180deg, #0d1117 0%, #111827 100%)';
 const TEXT_PRIMARY = '#e2e8f0';
 const TEXT_SECONDARY = 'rgba(203, 213, 225, 0.82)';
 const TEXT_MUTED = 'rgba(148, 163, 184, 0.65)';
-const CARD_BG = 'rgba(255, 255, 255, 0.04)';
-const CARD_BORDER = 'rgba(255, 255, 255, 0.06)';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -76,7 +74,7 @@ export default function DatenschutzPage() {
 
         <Section title="1. Verantwortlicher">
           <P>Neusiedlersee Challenge – privat organisierte Initiative</P>
-          <P>E-Mail: infos@neusiedlersee-challenge.at</P>
+          <P>E-Mail: kontakt@example.com</P>
           <P>Es handelt sich um kein offizielles Event und keinen eingetragenen Verein.</P>
         </Section>
 
@@ -155,7 +153,7 @@ export default function DatenschutzPage() {
             <Li>Recht auf Datenübertragbarkeit (Art. 20 DSGVO)</Li>
             <Li>Recht auf Widerspruch (Art. 21 DSGVO)</Li>
           </ul>
-          <P>Zur Ausübung Ihrer Rechte wenden Sie sich bitte an: infos@neusiedlersee-challenge.at</P>
+          <P>Zur Ausübung Ihrer Rechte wenden Sie sich bitte an: kontakt@example.com</P>
         </Section>
 
         <Section title="8. Datensicherheit">

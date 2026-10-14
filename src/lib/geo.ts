@@ -1,4 +1,8 @@
 import * as turf from '@turf/turf';
+import type { Feature, FeatureCollection, Geometry, LineString } from 'geojson';
+
+/** Route or route slice as a GeoJSON LineString feature. */
+export type RouteLine = Feature<LineString>;
 
 /**
  * Calculates the distance between two coordinates in meters.
@@ -27,13 +31,13 @@ export interface LocationPoint {
 }
 
 // Global cached route for distance along track calculations
-let routeLineString: any | null = null;
+let routeLineString: RouteLine | null = null;
 let routeLengthKm: number = 0;
 const routeReadyCallbacks = new Set<() => void>();
 let routeIsReady = false;
 
 /** Get the currently loaded route GeoJSON */
-export function getRouteLine(): any | null {
+export function getRouteLine(): RouteLine | null {
     return routeLineString;
 }
 
@@ -81,11 +85,11 @@ export async function prefetchRoute(url: string) {
     if (routeLineString) return;
     try {
         const res = await fetch(url);
-        const data = await res.json();
+        const data = (await res.json()) as Partial<FeatureCollection<Geometry>>;
         if (data.features) {
             for (const feature of data.features) {
                 if (feature.geometry.type === 'LineString') {
-                    routeLineString = feature as any;
+                    routeLineString = feature as RouteLine;
                     routeLengthKm = turf.length(routeLineString, { units: 'kilometers' });
                     break;
                 }
@@ -105,8 +109,8 @@ export interface RouteProgressResult {
     distanceKm: number;
     remainingKm: number;
     projectedPoint: [number, number]; // [lon, lat] for Map projection natively
-    completedSegment: any; // GeoJSON Feature
-    remainingSegment: any; // GeoJSON Feature
+    completedSegment: RouteLine;
+    remainingSegment: RouteLine;
 }
 
 export function getRouteProgress(lat: number, lon: number): RouteProgressResult | null {
@@ -159,7 +163,7 @@ export function getRouteProgress(lat: number, lon: number): RouteProgressResult 
  * Returns completed and remaining GeoJSON segments.
  * Can be called without any GPS data — only needs a distance value.
  */
-export function getRouteSegmentsAtDistance(absoluteDistanceKm: number): { completed: any; remaining: any } | null {
+export function getRouteSegmentsAtDistance(absoluteDistanceKm: number): { completed: RouteLine; remaining: RouteLine } | null {
     if (!routeLineString || routeLengthKm <= 0) return null;
 
     try {

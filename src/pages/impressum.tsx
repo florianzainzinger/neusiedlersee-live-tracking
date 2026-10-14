@@ -73,7 +73,7 @@ export default function ImpressumPage() {
           }}>
             <strong>Neusiedlersee Challenge</strong><br />
             Privat organisierte Initiative<br /><br />
-            E-Mail: infos@neusiedlersee-challenge.at
+            E-Mail: kontakt@example.com
           </div>
           <P>
             Es handelt sich um kein offizielles Event, keinen eingetragenen Verein

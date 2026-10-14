@@ -55,27 +55,31 @@ function WindArrow({ direction }: { direction: number }) {
     );
 }
 
+/** Weather from localStorage if it is younger than CACHE_DURATION_MS. */
+function readCachedWeather(): WeatherData | null {
+    if (typeof window === 'undefined') return null;
+    try {
+        const cached = localStorage.getItem(CACHE_KEY);
+        if (cached) {
+            const { data, timestamp } = JSON.parse(cached) as { data: WeatherData; timestamp: number };
+            if (Date.now() - timestamp < CACHE_DURATION_MS) {
+                return data;
+            }
+        }
+    } catch { /* ignore cache errors */ }
+    return null;
+}
+
 export default function WeatherWidget() {
-    const [weather, setWeather] = useState<WeatherData | null>(null);
-    const [loading, setLoading] = useState(true);
+    // Rendered client-only (dynamic import with ssr: false), so the cache can be read on first render
+    const [weather, setWeather] = useState<WeatherData | null>(readCachedWeather);
+    const [loading, setLoading] = useState(() => weather === null);
     const fetchedRef = useRef(false);
+    const needsFetch = loading;
 
     useEffect(() => {
-        if (fetchedRef.current) return;
+        if (!needsFetch || fetchedRef.current) return;
         fetchedRef.current = true;
-
-        // Check cache first
-        try {
-            const cached = localStorage.getItem(CACHE_KEY);
-            if (cached) {
-                const { data, timestamp } = JSON.parse(cached);
-                if (Date.now() - timestamp < CACHE_DURATION_MS) {
-                    setWeather(data);
-                    setLoading(false);
-                    return;
-                }
-            }
-        } catch { /* ignore cache errors */ }
 
         // Fetch from Open-Meteo (free, no API key required)
         fetch(
@@ -102,7 +106,7 @@ export default function WeatherWidget() {
             })
             .catch(err => console.warn('Weather fetch failed:', err))
             .finally(() => setLoading(false));
-    }, []);
+    }, [needsFetch]);
 
     if (loading || !weather) return null;
 

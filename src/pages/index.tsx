@@ -8,6 +8,9 @@ import { useTrackpoints } from '../hooks/useTrackpoints';
 import { useChallenge } from '../hooks/useChallenge';
 import { useChallengeStats } from '../hooks/useChallengeStats';
 import { usePhotos } from '../hooks/usePhotos';
+import { useIsClient } from '../hooks/useIsClient';
+import { useNow } from '../hooks/useNow';
+import { useThrottledStats } from '../hooks/useThrottledStats';
 import { challengeConfig } from '../lib/challengeConfig';
 import { formatTime } from '../lib/geo';
 import Countdown from '../components/Countdown';
@@ -21,57 +24,63 @@ const WeatherWidget = dynamic(() => import('../components/WeatherWidget'), { ssr
 
 const inter = Inter({ subsets: ['latin'] });
 
+// Placeholder names: the real participant list is not part of the public repository.
 const TEAM_MEMBERS = [
-  { name: 'Simon', initials: 'SI', color: '#059669' },
-  { name: 'Nick', initials: 'NI', color: '#3b82f6' },
-  { name: 'Alex', initials: 'AL', color: '#8b5cf6' },
-  { name: 'Nicki', initials: 'NK', color: '#f59e0b' },
-  { name: 'Mashood', initials: 'MA', color: '#ec4899' },
-  { name: 'Flo', initials: 'FL', color: '#14b8a6' },
+  { name: 'Teilnehmer A', initials: 'A', color: '#059669' },
+  { name: 'Teilnehmer B', initials: 'B', color: '#3b82f6' },
+  { name: 'Teilnehmer C', initials: 'C', color: '#8b5cf6' },
+  { name: 'Teilnehmer D', initials: 'D', color: '#f59e0b' },
+  { name: 'Teilnehmer E', initials: 'E', color: '#ec4899' },
+  { name: 'Teilnehmer F', initials: 'F', color: '#14b8a6' },
 ];
 
 const isDev = process.env.NEXT_PUBLIC_ENV !== 'prod';
 
 /* ── Trail Divider — full-width elegant trail ──────────────── */
 
+/** Deterministic pseudo-random trail path (seeded), computed once at module load. */
+function buildTrailPath(): string {
+  let seed = 42;
+  const rand = () => {
+    seed = (seed * 16807 + 0) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const W = 1200, H = 50, midY = H / 2;
+  const numPts = 50;
+  const pts: { x: number; y: number }[] = [];
+  let prevY = midY;
+  for (let i = 0; i <= numPts; i++) {
+    const t = i / numPts;
+    const x = t * W;
+    if (i === 0) { pts.push({ x: 0, y: midY }); continue; }
+    const maxStep = 4 + rand() * 10;
+    const dir = rand() > 0.5 ? 1 : -1;
+    const pull = (midY - prevY) * rand() * 0.4;
+    let y = prevY + dir * maxStep + pull;
+    y = Math.max(8, Math.min(H - 8, y));
+    pts.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+    prevY = y;
+  }
+  const tension = 0.3;
+  let d = `M${pts[0].x},${pts[0].y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const cp1x = p1.x + (p2.x - p0.x) * tension;
+    const cp1y = p1.y + (p2.y - p0.y) * tension;
+    const cp2x = p2.x - (p3.x - p1.x) * tension;
+    const cp2y = p2.y - (p3.y - p1.y) * tension;
+    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+const TRAIL_PATH = buildTrailPath();
+
 function TrailDivider() {
-  const trail = useMemo(() => {
-    let seed = 42;
-    const rand = () => {
-      seed = (seed * 16807 + 0) % 2147483647;
-      return (seed - 1) / 2147483646;
-    };
-    const W = 1200, H = 50, midY = H / 2;
-    const numPts = 50;
-    const pts: { x: number; y: number }[] = [];
-    let prevY = midY;
-    for (let i = 0; i <= numPts; i++) {
-      const t = i / numPts;
-      const x = t * W;
-      if (i === 0) { pts.push({ x: 0, y: midY }); continue; }
-      const maxStep = 4 + rand() * 10;
-      const dir = rand() > 0.5 ? 1 : -1;
-      const pull = (midY - prevY) * rand() * 0.4;
-      let y = prevY + dir * maxStep + pull;
-      y = Math.max(8, Math.min(H - 8, y));
-      pts.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
-      prevY = y;
-    }
-    const tension = 0.3;
-    let d = `M${pts[0].x},${pts[0].y}`;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[Math.max(0, i - 1)];
-      const p1 = pts[i];
-      const p2 = pts[i + 1];
-      const p3 = pts[Math.min(pts.length - 1, i + 2)];
-      const cp1x = p1.x + (p2.x - p0.x) * tension;
-      const cp1y = p1.y + (p2.y - p0.y) * tension;
-      const cp2x = p2.x - (p3.x - p1.x) * tension;
-      const cp2y = p2.y - (p3.y - p1.y) * tension;
-      d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
-    }
-    return d;
-  }, []);
+  const trail = TRAIL_PATH;
 
   return (
     <div style={{
@@ -116,15 +125,26 @@ function SkeletonCard() {
 function AnimatedKm({ value }: { value: number }) {
   const [display, setDisplay] = useState(value);
   const rafRef = useRef<number | null>(null);
-  const startRef = useRef(display);
+  const startRef = useRef(value);
   const startTimeRef = useRef(0);
+  // Last value passed to setDisplay, so the animation can start from the
+  // on-screen value without the effect depending on `display`.
+  const displayRef = useRef(value);
 
   useEffect(() => {
+    const show = (v: number) => {
+      displayRef.current = v;
+      setDisplay(v);
+    };
+
     if (Math.abs(value - startRef.current) < 0.01) {
-      setDisplay(value);
-      return;
+      // Tiny change: jump straight to the value on the next frame
+      rafRef.current = requestAnimationFrame(() => show(value));
+      return () => {
+        if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      };
     }
-    startRef.current = display;
+    startRef.current = displayRef.current;
     startTimeRef.current = performance.now();
     const duration = 800; // ms
 
@@ -134,7 +154,7 @@ function AnimatedKm({ value }: { value: number }) {
       // Ease out cubic
       const eased = 1 - Math.pow(1 - progress, 3);
       const current = startRef.current + (value - startRef.current) * eased;
-      setDisplay(current);
+      show(current);
       if (progress < 1) {
         rafRef.current = requestAnimationFrame(animate);
       }
@@ -203,6 +223,7 @@ function PhotoLightbox({ photos, initialIndex, onClose }: {
         </>
       )}
 
+      {/* eslint-disable-next-line @next/next/no-img-element -- static export with images.unoptimized: next/image adds no optimization for these remote photo URLs */}
       <img
         src={photo.url}
         alt={`Challenge Photo ${index + 1}`}
@@ -271,23 +292,15 @@ function ElegantConfetti() {
 /* ── Main Home Component ────────────────────────────────────── */
 
 export default function Home() {
-  const [mounted, setMounted] = useState(false);
-  const { location, loading: locationLoading } = useLiveLocation('live');
+  const mounted = useIsClient();
+  const { location } = useLiveLocation('live');
   const { trackpoints } = useTrackpoints();
   const { challenge, loading: challengeLoading } = useChallenge();
-  const [now, setNow] = useState<number | null>(null);
+  // The clock stops once the challenge is finished; the stats are frozen at that point.
+  const now = useNow(challenge.done || challenge.aborted);
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState<number | null>(null);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
-  const [showConfetti, setShowConfetti] = useState(false);
-
-  useEffect(() => { setMounted(true); }, []);
-
-  useEffect(() => {
-    if (!mounted || challenge.done || challenge.aborted) return;
-    setNow(Date.now());
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, [mounted, challenge.done, challenge.aborted]);
+  const [confettiDismissed, setConfettiDismissed] = useState(false);
 
   const {
     distanceKm, remainingKm, avgSpeedKmh, paceString, elapsedMs, etaString, trackpointKmSeries
@@ -296,11 +309,7 @@ export default function Home() {
   const { photos, loading: photosLoading } = usePhotos(trackpointKmSeries);
 
   // Throttled display values
-  const lastPaceUpdateRef = useRef(0);
-  const lastEtaUpdateRef = useRef(0);
-  const displayPaceRef = useRef(paceString);
-  const displaySpeedRef = useRef(avgSpeedKmh);
-  const displayEtaRef = useRef(etaString);
+  const { displayPace, displaySpeed, displayEta } = useThrottledStats(paceString, avgSpeedKmh, etaString, now);
 
   const isAborted = challenge.aborted;
   const isSuccess = challenge.done && !isAborted;
@@ -308,41 +317,23 @@ export default function Home() {
   const goldGradient = { background: 'linear-gradient(90deg, #1a7a4a, #2d9e6a)', WebkitBackgroundClip: 'text' as const, WebkitTextFillColor: 'transparent' as const };
   const statColor = isSuccess ? goldGradient : (isAborted ? { color: '#dc2626' } : { color: 'var(--text-primary)' });
 
-  const nowTime = now || Date.now();
-
-  const needsImmediatePace = displayPaceRef.current === "\u2014" && paceString !== "\u2014";
-  if (nowTime - lastPaceUpdateRef.current >= 5000 || needsImmediatePace) {
-    lastPaceUpdateRef.current = nowTime;
-    displayPaceRef.current = paceString;
-    displaySpeedRef.current = avgSpeedKmh;
+  // Confetti on done — elegant version. Shown for 5 s each time the challenge becomes done.
+  if (!isSuccess && confettiDismissed) {
+    setConfettiDismissed(false);
   }
-
-  const isPlaceholderEta = (str: string) => str.includes("wird berechnet") || str.includes("Warte") || str.includes("ersten Metern");
-  const needsImmediateEta = isPlaceholderEta(displayEtaRef.current) && !isPlaceholderEta(etaString);
-  if (nowTime - lastEtaUpdateRef.current >= 30000 || needsImmediateEta) {
-    lastEtaUpdateRef.current = nowTime;
-    displayEtaRef.current = etaString;
-  }
-
-  const displayPace = displayPaceRef.current;
-  const displaySpeed = displaySpeedRef.current;
-  const displayEta = displayEtaRef.current;
-
-  // Confetti on done — elegant version
+  const showConfetti = isSuccess && !confettiDismissed;
   useEffect(() => {
-    if (challenge.done && !challenge.aborted) {
-      setShowConfetti(true);
-      const timer = setTimeout(() => setShowConfetti(false), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [challenge.done, challenge.aborted]);
+    if (!isSuccess) return;
+    const timer = setTimeout(() => setConfettiDismissed(true), 5000);
+    return () => clearTimeout(timer);
+  }, [isSuccess]);
 
   if (!mounted) return null;
 
   const progressPercent = Math.min(100, (distanceKm / challengeConfig.plannedDistanceKm) * 100);
   const isDebug = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get("debug") === "1";
   const isDataReady = !challengeLoading;
-  const countdownReached = Date.now() >= new Date(challengeConfig.challengeStartISO).getTime();
+  const countdownReached = now !== null && now >= new Date(challengeConfig.challengeStartISO).getTime();
 
   return (
     <div className={inter.className} style={{ minHeight: '100dvh', position: 'relative', color: 'var(--text-primary)' }}>
@@ -588,7 +579,6 @@ export default function Home() {
           <SegmentProgressWidget
             distanceKm={distanceKm}
             elapsedMs={elapsedMs}
-            avgSpeedKmh={avgSpeedKmh}
             started={challenge.started}
             done={challenge.done}
             aborted={challenge.aborted}
@@ -629,7 +619,7 @@ export default function Home() {
                 </div>
               </div>
             ) : (
-              <div style={{ columns: '320px 3', gap: '1rem', columnFill: 'balance' as any }}>
+              <div style={{ columns: '320px 3', gap: '1rem', columnFill: 'balance' }}>
                 {photos.map((photo, index) => {
                   const photoDate = new Date(photo.timestamp);
                   const timeStr = `${photoDate.getHours().toString().padStart(2, '0')}:${photoDate.getMinutes().toString().padStart(2, '0')}`;
@@ -646,10 +636,11 @@ export default function Home() {
                         position: 'relative', borderRadius: 'var(--radius-xl)', overflow: 'hidden',
                         boxShadow: '0 8px 24px rgba(0,0,0,0.12)', background: 'var(--card-bg)',
                         border: '1px solid var(--card-border)', cursor: 'pointer',
-                        breakInside: 'avoid' as any, marginBottom: '1rem',
+                        breakInside: 'avoid', marginBottom: '1rem',
                         opacity: 0, animation: `photoFadeIn 0.5s ease ${Math.min(index * 0.08, 0.8)}s both`,
                       }}
                     >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- static export with images.unoptimized: next/image adds no optimization for these remote photo URLs */}
                       <img
                         src={photo.url}
                         alt={`Challenge Photo ${index + 1}`}

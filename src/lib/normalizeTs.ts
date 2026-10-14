@@ -3,18 +3,23 @@
  * Handles: number (ms or s), string digits, Firestore Timestamp objects.
  * Returns ms since epoch or null if invalid.
  */
-export function normalizeToMs(value: any): number | null {
+export function normalizeToMs(value: unknown): number | null {
     if (value === null || value === undefined) return null;
 
-    // Firestore Timestamp object with toMillis()
-    if (typeof value?.toMillis === 'function') {
-        return value.toMillis();
-    }
+    if (typeof value === 'object') {
+        const ts = value as { toMillis?: unknown; seconds?: unknown; nanoseconds?: unknown };
 
-    // Firestore Timestamp-like { seconds, nanoseconds }
-    if (typeof value?.seconds === 'number') {
-        const ms = value.seconds * 1000 + Math.floor((value.nanoseconds || 0) / 1e6);
-        return ms;
+        // Firestore Timestamp object with toMillis()
+        if (typeof ts.toMillis === 'function') {
+            return (ts as { toMillis: () => number }).toMillis();
+        }
+
+        // Firestore Timestamp-like { seconds, nanoseconds }
+        if (typeof ts.seconds === 'number') {
+            const nanos = typeof ts.nanoseconds === 'number' ? ts.nanoseconds : 0;
+            const ms = ts.seconds * 1000 + Math.floor(nanos / 1e6);
+            return ms;
+        }
     }
 
     // String of digits

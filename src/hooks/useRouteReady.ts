@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { isRouteReady, subscribeRouteReady, prefetchRoute, getRouteLine } from '../lib/geo';
+import { isRouteReady, subscribeRouteReady, prefetchRoute, getRouteLine, type RouteLine } from '../lib/geo';
 import { challengeConfig } from '../lib/challengeConfig';
 
 /**
@@ -22,7 +22,7 @@ export function useRouteReady(): boolean {
  * Hook that returns the actual GeoJSON route line.
  * Re-renders when the route finishes loading.
  */
-export function useRouteLine(): any | null {
+export function useRouteLine(): RouteLine | null {
     useEffect(() => {
         prefetchRoute(challengeConfig.routeGeoJsonUrl);
     }, []);

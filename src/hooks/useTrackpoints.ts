@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { collection, query, onSnapshot, limitToLast, orderBy } from "firebase/firestore";
+import { collection, query, onSnapshot, orderBy } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { LocationPoint } from "../lib/geo";
 import { normalizeToMs, isValidMsTimestamp } from "../lib/normalizeTs";

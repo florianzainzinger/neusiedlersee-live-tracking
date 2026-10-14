@@ -171,8 +171,6 @@ export default function HamburgerMenu() {
                     lineHeight: 1.6,
                 }}>
                     Neusiedlersee Challenge
-                    <br />
-                    Powered by Vago
                 </div>
             </nav>
         </>

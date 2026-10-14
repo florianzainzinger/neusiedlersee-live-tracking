@@ -3,7 +3,7 @@ import Head from 'next/head';
 import { useLiveLocation } from '../../hooks/useLiveLocation';
 import type { Map as LeafletMap, Marker, Circle } from 'leaflet';
 
-const DEVICE_ID = 'XzaLkqVyH1bwrZJfwD339OLtiX92';
+const DEVICE_ID = process.env.NEXT_PUBLIC_TRACKER_DEVICE_ID ?? '';
 
 export default function View() {
     const [mounted, setMounted] = useState(false);
@@ -43,7 +43,7 @@ export default function View() {
             const L = leaflet.default || leaflet;
 
             // Fix default icons
-            delete (L.Icon.Default.prototype as any)._getIconUrl;
+            delete (L.Icon.Default.prototype as { _getIconUrl?: unknown })._getIconUrl;
             L.Icon.Default.mergeOptions({
                 iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
                 iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
@@ -113,8 +113,8 @@ export default function View() {
     if (!mounted) return null;
 
     const secondsAgo = location && now ? Math.floor((now - location.timestamp) / 1000) : null;
-    let statusText = isOffline ? 'Offline' : (loading ? 'Connecting...' : (error ? 'Error' : 'Connected'));
-    let statusColor = isOffline ? '#ef4444' : (loading ? '#f59e0b' : (error ? '#ef4444' : '#10b981'));
+    const statusText = isOffline ? 'Offline' : (loading ? 'Connecting...' : (error ? 'Error' : 'Connected'));
+    const statusColor = isOffline ? '#ef4444' : (loading ? '#f59e0b' : (error ? '#ef4444' : '#10b981'));
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', margin: 0, fontFamily: 'sans-serif' }}>

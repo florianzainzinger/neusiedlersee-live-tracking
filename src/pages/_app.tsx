@@ -3,40 +3,56 @@ import "leaflet/dist/leaflet.css";
 
 import type { AppProps } from "next/app";
 import { useTheme } from "../hooks/useTheme";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { logFirestorePaths } from "../lib/envBasePath";
+
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+function subscribeReducedMotion(onChange: () => void) {
+  const mediaQuery = window.matchMedia(REDUCED_MOTION_QUERY);
+  mediaQuery.addEventListener("change", onChange);
+  return () => mediaQuery.removeEventListener("change", onChange);
+}
 
 export default function App({ Component, pageProps }: AppProps) {
   useTheme(); // Initializes global dynamic time-of-day theming on the <body> class
 
-  const [perfMode, setPerfMode] = useState(false);
+  // Performance mode is enabled automatically with prefers-reduced-motion
+  // and can be toggled manually with Ctrl + Shift + P (manual choice wins).
+  const prefersReducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    () => window.matchMedia(REDUCED_MOTION_QUERY).matches,
+    () => false
+  );
+  const [manualPerfMode, setManualPerfMode] = useState<boolean | null>(null);
+  const perfMode = manualPerfMode ?? prefersReducedMotion;
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
     logFirestorePaths();
+  }, []);
 
-    // Optional: automatically enable if prefers-reduced-motion
-    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (mediaQuery.matches) {
-      document.body.classList.add("perf-no-blur");
-      setPerfMode(true);
+  // Sync the body class with the current mode
+  useEffect(() => {
+    document.body.classList.toggle("perf-no-blur", perfMode);
+    if (perfMode && manualPerfMode === null) {
       console.log("Performance debug mode enabled (prefers-reduced-motion)");
     }
+  }, [perfMode, manualPerfMode]);
 
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ctrl + Shift + P
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'p') {
         e.preventDefault();
-        const isEnabled = document.body.classList.toggle("perf-no-blur");
-        setPerfMode(isEnabled);
+        const isEnabled = !perfMode;
+        setManualPerfMode(isEnabled);
         console.log(`Performance debug mode ${isEnabled ? 'ON' : 'OFF'}`);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [perfMode]);
 
   return (
     <>

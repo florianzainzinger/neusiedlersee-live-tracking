@@ -1,13 +1,15 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
 
+// Firebase web config is read from NEXT_PUBLIC_* env vars (see .env.example).
+// Next.js inlines these at build time, so they must be set before `next build`.
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: "schrittezaehler-5faa2.firebaseapp.com",
-  projectId: "schrittezaehler-5faa2",
-  storageBucket: "schrittezaehler-5faa2.firebasestorage.app",
-  messagingSenderId: "179325320490",
-  appId: "1:179325320490:web:1bb81f01bcb3bd72ed3253"
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();

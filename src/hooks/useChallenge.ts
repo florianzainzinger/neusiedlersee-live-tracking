@@ -2,17 +2,18 @@ import { useState, useEffect } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { getChallengeBase } from "../lib/envBasePath";
+import type { TimestampLike } from "../lib/time";
 
 export interface ChallengeData {
     started: boolean;
-    startTime: any | null;
+    startTime: TimestampLike | null;
     startLat: number | null;
     startLon: number | null;
     participants: number;
     startDistance: number | null;
     done: boolean;
     aborted: boolean;
-    finishedAt: any | null;
+    finishedAt: TimestampLike | null;
     finalDistance: number | null;
 }
 
@@ -34,9 +35,7 @@ export function useChallenge() {
     const [error, setError] = useState<Error | null>(null);
 
     useEffect(() => {
-        setLoading(true);
-        setError(null);
-
+        // loading starts as true and error as null; the listener callbacks update them.
         const docRef = doc(db, getChallengeBase(), "live");
 
         const unsubscribe = onSnapshot(

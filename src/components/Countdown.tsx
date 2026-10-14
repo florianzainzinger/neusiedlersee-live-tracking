@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { challengeConfig } from '../lib/challengeConfig';
+import { useNow } from '../hooks/useNow';
 
 const TARGET_DATE = new Date(challengeConfig.challengeStartISO).getTime();
 
@@ -128,13 +129,7 @@ function TimeBlock({ value, label }: { value: number; label: string }) {
 }
 
 export default function Countdown() {
-    const [now, setNow] = useState<number | null>(null);
-
-    useEffect(() => {
-        setNow(Date.now());
-        const interval = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(interval);
-    }, []);
+    const now = useNow();
 
     if (now === null) return null;
 

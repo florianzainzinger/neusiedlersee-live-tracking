@@ -1,12 +1,12 @@
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
     getTimeOfDay,
     getPeriodProgress,
     getCelestialPosition,
     getSkyGradient,
-    type TimeOfDay,
 } from '../lib/timeTheme';
 import { useSimulatedTime } from '../hooks/useSimulatedTime';
+import { useIsClient } from '../hooks/useIsClient';
 
 // ═══════════════════════════════════════════════════════════════
 // SkyScene — Atmospheric layer: sky gradient, cartoon Sun/Moon, clouds, stars
@@ -113,7 +113,7 @@ const CLOUDS = [
 ];
 
 export default function SkyScene() {
-    const [mounted, setMounted] = useState(false);
+    const mounted = useIsClient();
     const containerRef = useRef<HTMLDivElement>(null);
     const simulatedDate = useSimulatedTime();
 
@@ -122,7 +122,6 @@ export default function SkyScene() {
 
     const stars = useMemo(() => generateStars(35), []);
 
-    useEffect(() => { setMounted(true); }, []);
 
     // Scroll-driven sky fade & movement
     useEffect(() => {

@@ -11,7 +11,6 @@ interface SegmentData {
 interface SegmentProgressWidgetProps {
     distanceKm: number;
     elapsedMs: number;
-    avgSpeedKmh: number;
     started: boolean;
     done: boolean;
     aborted: boolean;
@@ -47,7 +46,6 @@ function formatSegmentPace(elapsedMs: number, distanceKm: number, segmentEnd: nu
 export default function SegmentProgressWidget({
     distanceKm,
     elapsedMs,
-    avgSpeedKmh,
     started,
     done,
     aborted,

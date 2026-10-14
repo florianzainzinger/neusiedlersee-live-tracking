@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 export default function Footer() {
     return (
         <footer style={{
@@ -25,7 +27,7 @@ export default function Footer() {
                     letterSpacing: '0.05em',
                     marginBottom: '0.75rem',
                 }}>
-                    Live GPS Tracking &bull; Powered by VAGO
+                    Live GPS Tracking
                 </div>
 
                 {/* Links */}
@@ -35,7 +37,7 @@ export default function Footer() {
                     gap: '1.5rem',
                     marginBottom: '0.75rem',
                 }}>
-                    <a
+                    <Link
                         href="/infos"
                         style={{
                             fontSize: '0.68rem',
@@ -47,8 +49,8 @@ export default function Footer() {
                         onMouseLeave={(e) => { (e.target as HTMLElement).style.opacity = '1'; }}
                     >
                         Infos
-                    </a>
-                    <a
+                    </Link>
+                    <Link
                         href="/datenschutz"
                         style={{
                             fontSize: '0.68rem',
@@ -60,8 +62,8 @@ export default function Footer() {
                         onMouseLeave={(e) => { (e.target as HTMLElement).style.opacity = '1'; }}
                     >
                         Datenschutz
-                    </a>
-                    <a
+                    </Link>
+                    <Link
                         href="/impressum"
                         style={{
                             fontSize: '0.68rem',
@@ -73,7 +75,7 @@ export default function Footer() {
                         onMouseLeave={(e) => { (e.target as HTMLElement).style.opacity = '1'; }}
                     >
                         Impressum
-                    </a>
+                    </Link>
                 </div>
 
                 {/* Copyright */}
@@ -83,7 +85,7 @@ export default function Footer() {
                     fontWeight: 400,
                     opacity: 0.7,
                 }}>
-                    &copy; 2026 VAGO
+                    &copy; 2026 Neusiedlersee Challenge
                 </div>
             </div>
         </footer>

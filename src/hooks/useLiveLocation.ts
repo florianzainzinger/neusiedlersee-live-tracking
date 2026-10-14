@@ -23,8 +23,10 @@ export function useLiveLocation(deviceId: string): UseLiveLocationResult {
     const [locationHistory, setLocationHistory] = useState<LocationData[]>([]);
     const historyRef = useRef<LocationData[]>([]);
     const lastProcessedTimestampRef = useRef<number>(0);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<Error | null>(null);
+    // Loading/error are tracked per device ID, so switching IDs starts out "loading" again
+    // without having to reset state synchronously inside the effect.
+    const [settledId, setSettledId] = useState<string | null>(null);
+    const [errorState, setErrorState] = useState<{ deviceId: string; error: Error } | null>(null);
     const [isOffline, setIsOffline] = useState(typeof window !== 'undefined' ? !navigator.onLine : false);
 
     useEffect(() => {
@@ -41,13 +43,7 @@ export function useLiveLocation(deviceId: string): UseLiveLocationResult {
     }, []);
 
     useEffect(() => {
-        if (!deviceId) {
-            setLoading(false);
-            return;
-        }
-
-        setLoading(true);
-        setError(null);
+        if (!deviceId) return;
 
         const docRef = doc(db, getDevLocationsBase(), deviceId);
 
@@ -65,13 +61,13 @@ export function useLiveLocation(deviceId: string): UseLiveLocationResult {
 
                     // Reject inaccurate GPS (>100m)
                     if (newLoc.accuracy > 100) {
-                        setLoading(false);
+                        setSettledId(deviceId);
                         return;
                     }
 
                     // Require a NEW timestamp
                     if (newLoc.timestamp === lastProcessedTimestampRef.current) {
-                        setLoading(false);
+                        setSettledId(deviceId);
                         return;
                     }
 
@@ -82,21 +78,24 @@ export function useLiveLocation(deviceId: string): UseLiveLocationResult {
                     historyRef.current = newHistory;
                     setLocationHistory(newHistory);
                     setLocation(newLoc);
-                    setError(null);
+                    setErrorState(null);
                 } else {
                     setLocation(null);
                 }
-                setLoading(false);
+                setSettledId(deviceId);
             },
             (err) => {
                 console.error("Firestore Error:", err);
-                setError(err);
-                setLoading(false);
+                setErrorState({ deviceId, error: err });
+                setSettledId(deviceId);
             }
         );
 
         return () => unsubscribe();
     }, [deviceId]);
+
+    const loading = deviceId ? settledId !== deviceId : false;
+    const error = errorState && errorState.deviceId === deviceId ? errorState.error : null;
 
     return { location, locationHistory, loading, error, isOffline };
 }

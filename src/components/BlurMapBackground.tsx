@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { challengeConfig } from '../lib/challengeConfig';
 import { getTimeOfDay, getMapOverlay } from '../lib/timeTheme';
 import { useSimulatedTime } from '../hooks/useSimulatedTime';
+import { useIsClient } from '../hooks/useIsClient';
 import type { Map as LeafletMap } from 'leaflet';
 
 // ═══════════════════════════════════════════════════════════════
@@ -16,25 +17,24 @@ interface BlurMapBackgroundProps {
 }
 
 export default function BlurMapBackground({ debug = false, onReady }: BlurMapBackgroundProps) {
-    const [mounted, setMounted] = useState(false);
+    const mounted = useIsClient();
     const [mapMounted, setMapMounted] = useState(false);
     const [tileCount, setTileCount] = useState(0);
     const [containerSize, setContainerSize] = useState({ w: 0, h: 0 });
-    const [overlay, setOverlay] = useState('');
     const [scrollFade, setScrollFade] = useState(1);
     const mapRef = useRef<LeafletMap | null>(null);
     const mapScrollRef = useRef<HTMLDivElement>(null);
+    // Latest onReady callback; read when the map finishes initializing
+    const onReadyRef = useRef(onReady);
+    useEffect(() => {
+        onReadyRef.current = onReady;
+    }, [onReady]);
 
-    useEffect(() => { setMounted(true); }, []);
 
     const simulatedDate = useSimulatedTime();
 
-    // Update overlay based on simulated time
-    useEffect(() => {
-        if (!mounted) return;
-        const tod = getTimeOfDay(simulatedDate);
-        setOverlay(getMapOverlay(tod));
-    }, [mounted, simulatedDate]);
+    // Overlay based on (simulated) time of day
+    const overlay = getMapOverlay(getTimeOfDay(simulatedDate));
 
     // Scroll-based map reveal + parallax movement
     useEffect(() => {
@@ -98,8 +98,9 @@ export default function BlurMapBackground({ debug = false, onReady }: BlurMapBac
             mapRef.current = map;
             setMapMounted(true);
             // Signal ready after a short delay to let tiles begin rendering
-            if (onReady) {
-                setTimeout(onReady, 300);
+            const readyCallback = onReadyRef.current;
+            if (readyCallback) {
+                setTimeout(readyCallback, 300);
             }
 
             let tiles = 0;

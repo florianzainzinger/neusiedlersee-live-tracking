@@ -6,35 +6,38 @@ import { useLiveLocation } from '../hooks/useLiveLocation';
 import { useTrackpoints } from '../hooks/useTrackpoints';
 import { useChallenge } from '../hooks/useChallenge';
 import { useChallengeStats } from '../hooks/useChallengeStats';
-import { useRouteReady, useRouteLine } from '../hooks/useRouteReady';
+import { useRouteLine } from '../hooks/useRouteReady';
+import { useIsClient } from '../hooks/useIsClient';
+import { useNow } from '../hooks/useNow';
+import { useThrottledStats } from '../hooks/useThrottledStats';
 import { useRouter } from 'next/router';
 import { challengeConfig } from '../lib/challengeConfig';
 import { formatTime } from '../lib/geo';
 import { toDateSafe } from '../lib/time';
 import dynamic from 'next/dynamic';
 import type { Map as LeafletMap, CircleMarker, Circle, GeoJSON as LeafletGeoJSON } from 'leaflet';
+import type { FeatureCollection, LineString } from 'geojson';
 
 const WeatherWidget = dynamic(() => import('../components/WeatherWidget'), { ssr: false });
 
 const inter = Inter({ subsets: ['latin'] });
-const isDev = process.env.NEXT_PUBLIC_ENV !== 'prod';
-
 export default function LivePage() {
     const router = useRouter();
     return <Live key={router.asPath} />;
 }
 
 function Live() {
-    const [mounted, setMounted] = useState(false);
+    const mounted = useIsClient();
     const { location, loading, error, isOffline } = useLiveLocation('live');
     const { trackpoints } = useTrackpoints();
     const { challenge } = useChallenge();
-    const [now, setNow] = useState<number | null>(null);
+    // The clock stops once the challenge is finished; the stats are frozen at that point.
+    const now = useNow(challenge.done || challenge.aborted);
 
     const [isAutoFollowing, setIsAutoFollowing] = useState(true);
     const [statsExpanded, setStatsExpanded] = useState(false);
     const [shareText, setShareText] = useState('Teilen');
-    const [showCelebration, setShowCelebration] = useState(false);
+    const [celebrationDismissed, setCelebrationDismissed] = useState(false);
     const [mapReady, setMapReady] = useState(false);
 
     const mapRef = useRef<LeafletMap | null>(null);
@@ -46,17 +49,7 @@ function Live() {
     const routeBoundsLoaded = useRef(false);
     const introAnimDoneRef = useRef(false);
 
-    const routeReady = useRouteReady();
     const routeLine = useRouteLine();
-
-    useEffect(() => { setMounted(true); }, []);
-
-    useEffect(() => {
-        if (!mounted || challenge.done || challenge.aborted) return;
-        setNow(Date.now());
-        const interval = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(interval);
-    }, [mounted, challenge.done, challenge.aborted]);
 
     useEffect(() => {
         if (mounted && mapRef.current) {
@@ -72,40 +65,15 @@ function Live() {
     } = useChallengeStats(challenge, location, trackpoints, now);
 
     // Throttled display values
-    const lastPaceUpdateRef = useRef(0);
-    const lastEtaUpdateRef = useRef(0);
-    const displayPaceRef = useRef(paceString);
-    const displaySpeedRef = useRef(avgSpeedKmh);
-    const displayEtaRef = useRef(etaString);
-
-    const nowTime = now || Date.now();
-
-    const needsImmediatePace = displayPaceRef.current === "\u2014" && paceString !== "\u2014";
-    if (nowTime - lastPaceUpdateRef.current >= 5000 || needsImmediatePace) {
-        lastPaceUpdateRef.current = nowTime;
-        displayPaceRef.current = paceString;
-        displaySpeedRef.current = avgSpeedKmh;
-    }
-
-    const isPlaceholderEta = (str: string) => str.includes("wird berechnet") || str.includes("Warte") || str.includes("ersten Metern");
-    const needsImmediateEta = isPlaceholderEta(displayEtaRef.current) && !isPlaceholderEta(etaString);
-    if (nowTime - lastEtaUpdateRef.current >= 30000 || needsImmediateEta) {
-        lastEtaUpdateRef.current = nowTime;
-        displayEtaRef.current = etaString;
-    }
-
-    const displayPace = displayPaceRef.current;
-    const displaySpeed = displaySpeedRef.current;
-    const displayEta = displayEtaRef.current;
+    const { displayPace, displaySpeed, displayEta } = useThrottledStats(paceString, avgSpeedKmh, etaString, now);
 
     // Leaflet map init
     useEffect(() => {
         if (!mounted || typeof window === 'undefined') return;
 
         (async function initMap() {
+            // leaflet.css is imported globally in _app.tsx
             const L = (await import('leaflet')).default;
-            // @ts-ignore
-            await import('leaflet/dist/leaflet.css');
 
             if (!mapRef.current) {
                 const map = L.map('map', {
@@ -160,8 +128,9 @@ function Live() {
             const map = mapRef.current;
             if (!map) return;
 
+            const routeCollection: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [routeLine] };
             baseRouteRef.current = L.geoJSON(
-                { type: 'FeatureCollection', features: [routeLine] } as any,
+                routeCollection,
                 { style: { color: '#111111', weight: 3.5, opacity: 0.8, dashArray: '8, 10' } }
             ).addTo(map);
 
@@ -246,10 +215,12 @@ function Live() {
         })();
     }, [completedSegment, remainingSegment, mounted, challenge.done, challenge.aborted]);
 
-    // Celebration
-    useEffect(() => {
-        if (challenge.done && !challenge.aborted) setShowCelebration(true);
-    }, [challenge.done, challenge.aborted]);
+    // Celebration overlay: shown whenever the challenge is done, until dismissed
+    const celebrate = challenge.done && !challenge.aborted;
+    if (!celebrate && celebrationDismissed) {
+        setCelebrationDismissed(false);
+    }
+    const showCelebration = celebrate && !celebrationDismissed;
 
     const handleToggleFollow = () => {
         const next = !isAutoFollowing;
@@ -476,7 +447,7 @@ function Live() {
                                     <div style={{ fontSize: '0.72rem', color: 'var(--live-hud-muted)', marginTop: '0.2rem' }}>Kein Teilnehmer mehr aktiv.</div>
                                 </div>
                             )}
-                            {challenge.startTime && (
+                            {Boolean(challenge.startTime) && (
                                 <div style={{ gridColumn: '1 / -1', marginTop: '0.25rem', fontSize: '0.72rem', color: 'var(--live-hud-muted)', textAlign: 'center' }}>
                                     Start: {toDateSafe(challenge.startTime)?.toLocaleString('de-DE')}
                                 </div>
@@ -511,7 +482,7 @@ function Live() {
                     animation: 'fadeIn 0.5s ease',
                 }}>
                     <button
-                        onClick={() => setShowCelebration(false)}
+                        onClick={() => setCelebrationDismissed(true)}
                         aria-label="Close celebration"
                         style={{
                             position: 'absolute', top: 'max(1rem, env(safe-area-inset-top, 1rem))', right: '1rem',
